@@ -1,0 +1,20 @@
+[general]
+theme = "dark"
+width = 600
+top_offset = 12
+animation_enabled = true
+
+[ai]
+provider = "gemini"
+model = "gemini-3.5-flash-lite"
+temperature = 0.3
+max_output_tokens = 300
+timeout_seconds = 20
+
+[appearance]
+background_opacity = 0.94
+blur_enabled = true
+accent_color = "#B7A0FF"
+
+[shortcuts]
+toggle = "SUPER+A"

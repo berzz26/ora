@@ -1,0 +1,71 @@
+//! JSONL protocol between QML and this process, on stdin/stdout.
+//!
+//! QML → Rust:
+//!   {"type":"ask","request_id":"r1","question":"..."}
+//!   {"type":"cancel","request_id":"r1"}
+//!
+//! Rust → QML (one JSON object per line on stdout):
+//!   {"type":"started","request_id":"r1"}
+//!   {"type":"chunk","request_id":"r1","text":"..."}
+//!   {"type":"completed","request_id":"r1","model_version":"..."}
+//!   {"type":"error","request_id":"r1","message":"..."}
+
+use serde::Deserialize;
+
+/// One command from QML. Unknown or malformed lines are skipped silently
+/// (with a stderr note) — the IPC channel must never wedge the backend.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum IpcCommand {
+    Ask {
+        request_id: String,
+        question: String,
+    },
+    Cancel {
+        request_id: String,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_ask() {
+        let c: IpcCommand =
+            serde_json::from_str(r#"{"type":"ask","request_id":"r1","question":"why?"}"#).unwrap();
+        match c {
+            IpcCommand::Ask {
+                request_id,
+                question,
+            } => {
+                assert_eq!(request_id, "r1");
+                assert_eq!(question, "why?");
+            }
+            _ => panic!("wrong variant"),
+        }
+    }
+
+    #[test]
+    fn parses_cancel() {
+        let c: IpcCommand = serde_json::from_str(r#"{"type":"cancel","request_id":"r2"}"#).unwrap();
+        match c {
+            IpcCommand::Cancel { request_id } => assert_eq!(request_id, "r2"),
+            _ => panic!("wrong variant"),
+        }
+    }
+
+    #[test]
+    fn malformed_fails_to_parse() {
+        let r = serde_json::from_str::<IpcCommand>(r#"{"type":"ask"}"#);
+        assert!(r.is_err());
+        let r = serde_json::from_str::<IpcCommand>("not json at all");
+        assert!(r.is_err());
+    }
+
+    #[test]
+    fn unknown_type_is_rejected_not_panic() {
+        let r = serde_json::from_str::<IpcCommand>(r#"{"type":"explode"}"#);
+        assert!(r.is_err());
+    }
+}
