@@ -171,7 +171,15 @@ ShellRoot {
             anchors.topMargin: root.topOffset
 
             width: Math.min(root.overlayWidth, Math.max(320, parent.width - 32))
-            height: root.expanded ? Math.min(cardContent.implicitHeight, Theme.pillHeight + Theme.responseMaxHeight + 40) : Theme.pillHeight
+            // cardContent does not include the outer 14px/16px card padding.
+            // Add it explicitly so the footer never lands under the rounded
+            // bottom edge. Keep the expanded surface inside the monitor.
+            height: root.expanded
+                ? Math.min(
+                    cardContent.implicitHeight + 30,
+                    Math.max(Theme.pillHeight, parent.height - root.topOffset - 16)
+                  )
+                : Theme.pillHeight
 
             visible: opacity > 0.01
             opacity: root.shown ? 1 : 0
@@ -195,6 +203,7 @@ ShellRoot {
             }
 
             radius: Theme.radiusWindow
+            clip: true
             color: Qt.rgba(Theme.bgBase.r, Theme.bgBase.g, Theme.bgBase.b, Math.max(root.backgroundOpacity, 0.975))
             border.color: Qt.rgba(1, 1, 1, 0.18)
             border.width: 1
@@ -219,8 +228,9 @@ ShellRoot {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.margins: 14
-                anchors.bottomMargin: 16
+                anchors.topMargin: 14
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
 
                 spacing: 10
 

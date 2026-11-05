@@ -2,3 +2,4 @@
 /backend/.cargo/
 credentials
 *.log
+.env

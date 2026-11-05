@@ -76,7 +76,12 @@ Item {
     ColumnLayout {
         id: cardColumn
 
-        anchors.fill: parent
+        // Keep the panel's implicit height measurable by the outer card.
+        // Anchoring the bottom here creates a circular implicit-height
+        // calculation and can clip the footer.
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
         spacing: 10
 
         // ── Header row (accent glyph + label) ──
@@ -148,8 +153,14 @@ Item {
             id: answerView
 
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(contentHeight, Theme.responseMaxHeight)
+            Layout.preferredHeight: Math.max(
+                root.contentMinHeight,
+                Math.min(answerText.implicitHeight, Theme.responseMaxHeight)
+            )
             Layout.minimumHeight: root.hasError ? 44 : root.contentMinHeight
+            Layout.maximumHeight: Theme.responseMaxHeight
+            contentWidth: width
+            contentHeight: answerText.implicitHeight
             clip: true
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
@@ -168,6 +179,7 @@ Item {
             Text {
                 id: answerText
                 width: answerView.width
+                height: implicitHeight
                 text: {
                     if (root.hasError) {
                         var msg = root.text || "Something went wrong.";
@@ -189,17 +201,12 @@ Item {
                 }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: Qt.rgba(1, 1, 1, 0.07)
-            }
+        }
 
-            // Empty/errorspacer keeps min height stable
-            Item {
-                width: 1
-                height: root.hasError ? 24 : 10
-            }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: Qt.rgba(1, 1, 1, 0.07)
         }
 
         // ── Footer row: model label + actions ──

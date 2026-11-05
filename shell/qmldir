@@ -1,3 +1,5 @@
 module QuickAsk
 singleton Theme 1.0 Theme.qml
-
+InputPill 1.0 InputPill.qml
+ResponsePanel 1.0 ResponsePanel.qml
+AnimatedDots 1.0 AnimatedDots.qml
