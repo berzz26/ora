@@ -16,6 +16,10 @@ ShellRoot {
     property string uiState: "input"
     property string streamedText: ""
     property string lastQuestion: ""
+    // Follow-up context exists only for the current visible interaction.
+    property bool followUpMode: false
+    property string contextQuestion: ""
+    property string contextAnswer: ""
     property int overlayWidth: Theme.pillWidth
     property int topOffset: Theme.topOffset
     property real backgroundOpacity: Theme.backgroundOpacity
@@ -30,6 +34,9 @@ ShellRoot {
         // Fresh interaction every summon: clear any previous Q&A
         streamedText = "";
         lastQuestion = "";
+        followUpMode = false;
+        contextQuestion = "";
+        contextAnswer = "";
         uiState = "input";
         shown = true;
         Qt.callLater(inputPill.takeFocus);
@@ -42,6 +49,9 @@ ShellRoot {
         uiState = "input";
         streamedText = "";
         lastQuestion = "";
+        followUpMode = false;
+        contextQuestion = "";
+        contextAnswer = "";
         inputPill.clear();
     }
 
@@ -49,6 +59,21 @@ ShellRoot {
         if (busy) backend.cancel();
         uiState = "input";
         streamedText = "";
+        lastQuestion = "";
+        followUpMode = false;
+        contextQuestion = "";
+        contextAnswer = "";
+        inputPill.clear();
+        Qt.callLater(inputPill.takeFocus);
+    }
+
+    function enableFollowUp() {
+        if (busy || streamedText.trim() === "" || lastQuestion.trim() === "") return;
+        contextQuestion = lastQuestion;
+        contextAnswer = streamedText;
+        followUpMode = true;
+        streamedText = "";
+        uiState = "input";
         inputPill.clear();
         Qt.callLater(inputPill.takeFocus);
     }
@@ -60,7 +85,14 @@ ShellRoot {
         streamedText = "";
         Qt.inputMethod.hide();
         uiState = "loading";
-        backend.ask(q);
+        var request = q;
+        if (followUpMode) {
+            request = "Original question: " + contextQuestion
+                + "\nOriginal explanation: " + contextAnswer
+                + "\n\nFollow-up question: " + q;
+        }
+        followUpMode = false;
+        backend.ask(request);
     }
 
     function resubmit() {
@@ -141,23 +173,27 @@ ShellRoot {
             anchors.fill: parent
 
             Keys.onEscapePressed: root.dismiss()
-            Keys.onReturnPressed: {
-                if (root.expanded && !root.busy) root.resetToInput();
+            Keys.onReturnPressed: function (event) {
+                if (event.modifiers & Qt.ControlModifier) {
+                    if (root.expanded && !root.busy) root.enableFollowUp();
+                    event.accepted = true;
+                } else if (root.expanded && !root.busy) {
+                    root.resetToInput();
+                }
             }
-            Keys.onEnterPressed: {
-                if (root.expanded && !root.busy) root.resetToInput();
+            Keys.onEnterPressed: function (event) {
+                if (event.modifiers & Qt.ControlModifier) {
+                    if (root.expanded && !root.busy) root.enableFollowUp();
+                    event.accepted = true;
+                } else if (root.expanded && !root.busy) {
+                    root.resetToInput();
+                }
             }
             Keys.onPressed: function (event) {
                 if (!(event.modifiers & Qt.ControlModifier)) return;
                 if (event.key === Qt.Key_C && root.expanded) {
                     root.copyAnswer();
                     event.accepted = true;
-                } else if (event.key === Qt.Key_Return) {
-                    // Ctrl+Enter: retry
-                    if (root.expanded && !root.busy) {
-                        root.resubmit();
-                        event.accepted = true;
-                    }
                 }
             }
         }
@@ -253,6 +289,9 @@ ShellRoot {
                         anchors.top: parent.top
                         anchors.left: parent.left
                         anchors.right: parent.right
+                        placeholderText: root.followUpMode
+                            ? "What would you like to verify?"
+                            : "What would you like explained?"
                         onSubmit: function (q) { root.submit(q) }
 
                         Keys.onEscapePressed: function (event) {

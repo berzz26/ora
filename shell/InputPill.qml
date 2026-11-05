@@ -6,6 +6,7 @@ Rectangle {
     id: root
 
     signal submit(string question)
+    property string placeholderText: "What would you like explained?"
 
     implicitHeight: 34
     color: "transparent"
@@ -68,7 +69,7 @@ Rectangle {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: "What would you like explained?"
+                text: root.placeholderText
                 color: Theme.textMuted
                 font.family: Theme.fontFallback
                 font.pixelSize: 15

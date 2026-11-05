@@ -228,7 +228,7 @@ Item {
             Text {
                 // Follow-up hint while / after reading
                 visible: !root.hasError && !root.isStreaming
-                text: "↵ follow-up · Esc"
+                text: "Ctrl+Enter follow-up · Esc"
                 color: Theme.textMuted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontMicro
