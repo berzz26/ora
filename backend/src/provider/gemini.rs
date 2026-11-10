@@ -73,6 +73,7 @@ impl GeminiProvider {
                 .post(&url)
                 .header("x-goog-api-key", key_header.clone())
                 .header(CONTENT_TYPE, "application/json")
+                .header("accept", "text/event-stream")
                 .body(serde_json::to_vec(body).expect("serializable"))
                 .send()
         };

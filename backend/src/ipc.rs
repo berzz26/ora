@@ -21,6 +21,7 @@ pub enum IpcCommand {
         request_id: String,
         question: String,
     },
+    SetCaptureHidden { value: bool },
     Cancel {
         request_id: String,
     },
@@ -51,6 +52,17 @@ mod tests {
         let c: IpcCommand = serde_json::from_str(r#"{"type":"cancel","request_id":"r2"}"#).unwrap();
         match c {
             IpcCommand::Cancel { request_id } => assert_eq!(request_id, "r2"),
+            _ => panic!("wrong variant"),
+        }
+    }
+
+    #[test]
+    fn parses_capture_toggle() {
+        let c: IpcCommand = serde_json::from_str(
+            r#"{"type":"set_capture_hidden","value":false}"#,
+        ).unwrap();
+        match c {
+            IpcCommand::SetCaptureHidden { value } => assert!(!value),
             _ => panic!("wrong variant"),
         }
     }

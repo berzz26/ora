@@ -12,7 +12,7 @@ mod provider;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio_util::sync::CancellationToken;
 
-use config::Settings;
+use config::{config_path, Settings};
 use ipc::IpcCommand;
 use provider::{AIProvider, StreamEvent};
 
@@ -145,6 +145,15 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
     if !out.emit_raw(&ready).await {
         return;
     }
+    if !out
+        .emit_raw(&serde_json::json!({
+            "type": "capture_state",
+            "value": settings.capture.hide,
+        }))
+        .await
+    {
+        return;
+    }
 
     let mut current: Option<(String, CancellationToken)> = None;
     let generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -228,6 +237,22 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
                             }
                         });
                     }
+                    Ok(IpcCommand::SetCaptureHidden { value }) => {
+                        match set_capture_hidden(value) {
+                            Ok(()) => {
+                                if !out
+                                    .emit_raw(&serde_json::json!({
+                                        "type": "capture_state",
+                                        "value": value,
+                                    }))
+                                    .await
+                                {
+                                    return;
+                                }
+                            }
+                            Err(e) => eprintln!("quickask: could not persist capture setting: {e}"),
+                        }
+                    }
                     Ok(IpcCommand::Cancel { request_id }) => {
                         if let Some((id, token)) = current.take() {
                             if id == request_id {
@@ -246,6 +271,13 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
             }
         }
     }
+}
+
+fn set_capture_hidden(value: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let mut cfg = Settings::load();
+    cfg.capture.hide = value;
+    std::fs::write(config_path(), toml::to_string_pretty(&cfg)?)?;
+    Ok(())
 }
 
 fn wrap_event(request_id: &str, ev: &StreamEvent) -> String {

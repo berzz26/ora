@@ -3,17 +3,19 @@
 //! Reads `~/.config/quickask/config.toml` over built-in defaults.
 //! Never reads or stores the API key here; see `credentials()` in `main.rs`.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Settings {
     pub general: General,
     pub ai: Ai,
     pub appearance: Appearance,
+    pub capture: CaptureConfig,
+    pub shortcuts: Shortcuts,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct General {
     pub theme: String,
@@ -22,7 +24,7 @@ pub struct General {
     pub animation_enabled: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Ai {
     pub provider: String,
@@ -32,12 +34,32 @@ pub struct Ai {
     pub timeout_seconds: u64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Appearance {
     pub background_opacity: f32,
     pub blur_enabled: bool,
     pub accent_color: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct CaptureConfig {
+    pub hide: bool,
+}
+
+impl Default for CaptureConfig {
+    fn default() -> Self { Self { hide: true } }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Shortcuts {
+    pub toggle: String,
+}
+
+impl Default for Shortcuts {
+    fn default() -> Self { Self { toggle: "SUPER+A".into() } }
 }
 
 impl Default for Settings {
@@ -46,6 +68,8 @@ impl Default for Settings {
             general: General::default(),
             ai: Ai::default(),
             appearance: Appearance::default(),
+            capture: CaptureConfig::default(),
+            shortcuts: Shortcuts::default(),
         }
     }
 }
@@ -133,6 +157,7 @@ mod tests {
         assert_eq!(s.ai.model, "gemini-3.5-flash");
         assert_eq!(s.ai.timeout_seconds, 20); // default kept
         assert_eq!(s.appearance.accent_color, "#B7A0FF");
+        assert!(s.capture.hide);
     }
 
     #[test]
@@ -140,5 +165,6 @@ mod tests {
         let s: Settings = toml::from_str("").unwrap();
         assert_eq!(s.ai.model, "gemini-3.5-flash-lite");
         assert_eq!(s.general.width, 600);
+        assert!(s.capture.hide);
     }
 }
