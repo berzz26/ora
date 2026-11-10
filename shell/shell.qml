@@ -28,6 +28,13 @@ ShellRoot {
     readonly property bool expanded: uiState === "loading" || uiState === "response" || uiState === "error"
     readonly property bool busy: backend.pendingId !== ""
 
+    // The response panel is not focusable, so key handling must fall back to
+    // keyCatcher; a hidden TextInput can otherwise strand active focus.
+    onUiStateChanged: {
+        if (uiState === "response" || uiState === "error")
+            keyCatcher.forceActiveFocus();
+    }
+
     // ────────────────────────── helpers ──────────────────────────
     function showOverlay() {
         if (shown) return;
@@ -174,17 +181,17 @@ ShellRoot {
 
             Keys.onEscapePressed: root.dismiss()
             Keys.onReturnPressed: function (event) {
+                event.accepted = true;
                 if (event.modifiers & Qt.ControlModifier) {
                     if (root.expanded && !root.busy) root.enableFollowUp();
-                    event.accepted = true;
                 } else if (root.expanded && !root.busy) {
                     root.resetToInput();
                 }
             }
             Keys.onEnterPressed: function (event) {
+                event.accepted = true;
                 if (event.modifiers & Qt.ControlModifier) {
                     if (root.expanded && !root.busy) root.enableFollowUp();
-                    event.accepted = true;
                 } else if (root.expanded && !root.busy) {
                     root.resetToInput();
                 }
@@ -192,8 +199,8 @@ ShellRoot {
             Keys.onPressed: function (event) {
                 if (!(event.modifiers & Qt.ControlModifier)) return;
                 if (event.key === Qt.Key_C && root.expanded) {
-                    root.copyAnswer();
                     event.accepted = true;
+                    root.copyAnswer();
                 }
             }
         }

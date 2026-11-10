@@ -20,7 +20,17 @@ Rectangle {
         field.cursorPosition = field.text.length;
     }
 
-    onVisibleChanged: if (visible) takeFocus()
+    onVisibleChanged: {
+        if (visible) {
+            takeFocus();
+        } else {
+            // A hidden TextInput keeps activeFocus and stale text; without
+            // this, Ctrl+Enter in the response view is delivered to the
+            // invisible field and resubmits the previous question.
+            field.text = "";
+            field.focus = false;
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -62,6 +72,8 @@ Rectangle {
             activeFocusOnTab: true
 
             onAccepted: {
+                if (!root.visible)
+                    return;
                 if (text.trim() !== "")
                     root.submit(text);
             }
