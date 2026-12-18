@@ -221,10 +221,6 @@ Item {
                 persistentSelection: true
                 selectionColor: Theme.selectionBackground
                 selectedTextColor: Theme.selectionForeground
-                onSelectionChanged: {
-                    if (selectedText !== "") copyTimer.restart();
-                    else copyTimer.stop();
-                }
                 onLinkActivated: function (link) {
                     Quickshell.execDetached(["xdg-open", link]);
                 }
@@ -232,7 +228,9 @@ Item {
 
             // Debounced auto-copy: fires 400ms after the selection stops
             // changing (i.e. the drag settled), so partial drags don't
-            // clobber the clipboard mid-gesture.
+            // clobber the clipboard mid-gesture. Plain Text exposes no
+            // selection-changed signal in this Qt version, so a light
+            // poll watches `selectedText` instead.
             Timer {
                 id: copyTimer
                 interval: 400
@@ -240,6 +238,22 @@ Item {
                 onTriggered: {
                     if (answerText.selectedText.trim() !== "")
                         Quickshell.execDetached(["wl-copy", "--", answerText.selectedText]);
+                }
+            }
+
+            Timer {
+                id: selectionPoll
+                interval: 150
+                repeat: true
+                running: root.visible
+                property string lastSelection: ""
+                onTriggered: {
+                    var s = answerText.selectedText || "";
+                    if (s !== lastSelection) {
+                        lastSelection = s;
+                        if (s !== "") copyTimer.restart();
+                        else copyTimer.stop();
+                    }
                 }
             }
         }
