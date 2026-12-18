@@ -1,12 +1,12 @@
-# QuickAsk
+# oRa
 
-QuickAsk is a small, keyboard-first contextual explanation overlay for Omarchy. It is a resident Quickshell/QML surface with a resident Rust companion process. Each invocation is one independent Gemini request; no history, database, account, browser runtime, or background network connection is used.
+oRa is a small, keyboard-first contextual explanation overlay for Omarchy. It is a resident Quickshell/QML surface with a resident Rust companion process. Each invocation is one independent Gemini request; no history, database, account, browser runtime, or background network connection is used.
 
 ## Architecture
 
 ```text
 Hyprland SUPER+A
-        │ qs ipc call quickask toggle
+        │ qs ipc call ora toggle
         ▼
 Quickshell layer-shell overlay
         │ JSON lines over stdin/stdout
@@ -35,11 +35,11 @@ From the directory containing this README:
 
 ```bash
 cargo build --manifest-path backend/Cargo.toml --release
-QUICKASK_BACKEND="$PWD/backend/target/release/quickask-backend" \
+ORA_BACKEND="$PWD/backend/target/release/ora-backend" \
   qs --no-duplicate -p "$PWD/shell/shell.qml"
 ```
 
-The environment variable is useful for a source checkout because the installed layout is different. The installed layout is resolved automatically as `../backend/quickask-backend` relative to the copied shell directory.
+The environment variable is useful for a source checkout because the installed layout is different. The installed layout is resolved automatically as `../backend/ora-backend` relative to the copied shell directory.
 
 ## API key and configuration
 
@@ -49,13 +49,13 @@ Use either:
 export GEMINI_API_KEY='your-key'
 ```
 
-or put this in `~/.config/quickask/credentials` and keep the file private:
+or put this in `~/.config/ora/credentials` and keep the file private:
 
 ```toml
 api_key = "your-key"
 ```
 
-The backend checks the environment first, then the credential file. It never prints the key or includes it in a frontend event. Copy `config/config.example.toml` to `~/.config/quickask/config.toml` to change the model, timeout, token cap, or appearance defaults. The default model is `gemini-2.5-flash-lite`.
+The backend checks the environment first, then the credential file. It never prints the key or includes it in a frontend event. Copy `config/config.example.toml` to `~/.config/ora/config.toml` to change the model, timeout, token cap, or appearance defaults. The default model is `gemini-2.5-flash-lite`.
 
 Gemini's REST streaming endpoint is used as documented by Google: `POST /v1beta/models/{model}:streamGenerateContent?alt=sse`, with `x-goog-api-key`, `systemInstruction`, `contents`, and `generationConfig`. The parser handles fragmented network reads, multiple SSE frames, multiple text parts, finish reasons, safety blocks, timeouts, disconnects, and cancellation.
 
@@ -65,7 +65,7 @@ Gemini's REST streaming endpoint is used as documented by Google: `POST /v1beta/
 ./scripts/install.sh
 ```
 
-The installer is repeatable. It checks for `qs`, `hyprctl`, and `cargo`, builds the backend, copies files under `~/.local/share/quickask`, creates `~/.config/quickask`, preserves an existing config, installs a user systemd unit, and enables or restarts that unit when `systemctl --user` is available. It does not modify Hyprland configuration or delete credentials.
+The installer is repeatable. It checks for `qs`, `hyprctl`, and `cargo`, builds the backend, copies files under `~/.local/share/ora`, creates `~/.config/ora`, preserves an existing config, installs a user systemd unit, and enables or restarts that unit when `systemctl --user` is available. It does not modify Hyprland configuration or delete credentials. Upgrading from the pre-rename QuickAsk layout (`~/.config/quickask`) migrates `config.toml` and `credentials` into `~/.config/ora` and retires the old `quickask.service`; the legacy copies are left in place for you to remove.
 
 To remove the installed binaries and service:
 
@@ -73,17 +73,17 @@ To remove the installed binaries and service:
 ./scripts/uninstall.sh
 ```
 
-Uninstall preserves `~/.config/quickask/config.toml` and `credentials`. Remove those separately only if you want to erase local configuration and the API key.
+Uninstall preserves `~/.config/ora/config.toml` and `credentials`. Remove those separately only if you want to erase local configuration and the API key.
 
 ## Hyprland shortcut
 
 Omarchy stores personal bindings in `~/.config/hypr/bindings.lua`. Add this line:
 
 ```lua
-o.bind("SUPER + A", "QuickAsk", "qs ipc call quickask toggle")
+o.bind("SUPER + A", "oRa", "qs ipc call ora toggle")
 ```
 
-If `SUPER + A` is already used, inspect it first with `omarchy menu keybindings --print`, unbind the old action, and then add the QuickAsk binding. Reload and validate without resetting the rest of the Omarchy configuration:
+If `SUPER + A` is already used, inspect it first with `omarchy menu keybindings --print`, unbind the old action, and then add the oRa binding. Reload and validate without resetting the rest of the Omarchy configuration:
 
 ```bash
 hyprctl reload
@@ -93,12 +93,12 @@ hyprctl configerrors
 The equivalent raw Hyprland binding, for non-Omarchy configs, is:
 
 ```ini
-bind = SUPER, A, exec, qs ipc call quickask toggle
+bind = SUPER, A, exec, qs ipc call ora toggle
 ```
 
 ## Appearance
 
-The overlay uses a strict monochrome (Vercel-style) palette defined in `shell/Theme.qml`: pure neutral grays (`#0a0a0a` canvas, `#101010` card, `#fafafa` foreground, `#262626` 1px borders), small radii (12px card, 6px controls), no gradients, and no glass/blur treatment. State is shown with fill, border, and label (e.g. an inverted solid badge for errors), never color. There is no accent color to configure; legacy `accent_color` / `blur_enabled` keys in existing configs are ignored. Compositor blur rules for the `quickask-overlay` namespace are therefore unnecessary (and not recommended).
+The overlay uses a strict monochrome (Vercel-style) palette defined in `shell/Theme.qml`: pure neutral grays (`#0a0a0a` canvas, `#101010` card, `#fafafa` foreground, `#262626` 1px borders), small radii (12px card, 6px controls), no gradients, and no glass/blur treatment. State is shown with fill, border, and label (e.g. an inverted solid badge for errors), never color. There is no accent color to configure; legacy `accent_color` / `blur_enabled` keys in existing configs are ignored. Compositor blur rules for the `ora-overlay` namespace are therefore unnecessary (and not recommended).
 
 ## IPC protocol
 
