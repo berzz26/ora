@@ -38,39 +38,112 @@ Item {
     }
 
     function inlineMd(s) {
+        s = escHtml(s);
         s = s.replace(/`([^`\n]+)`/g, function (m, c) {
             // Inline code: mono + full-strength foreground, never a hue.
             return '<font face="' + Theme.monoFontFamily + '" color="' + Theme.foreground + '">' + c + "</font>";
         });
         s = s.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
         s = s.replace(/\*([^*\n]+)\*/g, "<i>$1</i>");
+        s = s.replace(/_([^_\n]+)_/g, "<i>$1</i>");
+        s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
         return s;
+    }
+
+    // Fenced code block: mono lines on a muted block fill. Leading spaces
+    // become &nbsp; so indentation survives rich-text whitespace collapsing.
+    function codeBlockHtml(codeLines) {
+        var body = codeLines.map(function (l) {
+            var esc = escHtml(l).replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;");
+            return esc.replace(/^ +/, function (m) {
+                var pad = "";
+                for (var i = 0; i < m.length; i++) pad += "&nbsp;";
+                return pad;
+            });
+        }).join("<br>");
+        if (body === "") body = " ";
+        return '<p style="background-color:' + Theme.muted + '"><font face="' + Theme.monoFontFamily + '">' + body + "</font></p>";
     }
 
     function mdToHtml(md) {
         var out = "";
-        var inList = false;
-        var paras = md.split(/\n{2,}/);
-        for (var p = 0; p < paras.length; p++) {
-            var para = paras[p];
-            if (!para.trim()) continue;
-            var isBullets = true;
-            var lines = para.split("\n");
-            for (var l = 0; l < lines.length; l++) {
-                if (!/^[-*]\s+/.test(lines[l].trim())) { isBullets = false; break; }
-            }
-            if (isBullets) {
-                if (!inList) { out += "<ul>"; inList = true; }
-                for (var b = 0; b < lines.length; b++) {
-                    out += "<li>" + inlineMd(lines[b].trim().replace(/^[-*]\s+/, "")) + "</li>";
-                }
+        var inUl = false;
+        var inOl = false;
+        var inCode = false;
+        var codeLines = [];
+
+        function closeLists() {
+            if (inUl) { out += "</ul>"; inUl = false; }
+            if (inOl) { out += "</ol>"; inOl = false; }
+        }
+        function flushCode() {
+            out += codeBlockHtml(codeLines);
+            codeLines = [];
+        }
+
+        var lines = md.split("\n");
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var t = line.trim();
+            var m;
+
+            // Fenced code block delimiters ``` / ```lang
+            if (/^```/.test(t)) {
+                if (!inCode) { closeLists(); inCode = true; codeLines = []; }
+                else { flushCode(); inCode = false; out += "<br>"; }
                 continue;
             }
-            if (inList) { out += "</ul>"; inList = false; }
-            out += para.split("\n").map(inlineMd).join("<br>");
-            if (p < paras.length - 1) out += "<br>";
+            if (inCode) { codeLines.push(line); continue; }
+
+            if (t === "") { closeLists(); out += "<br>"; continue; }
+
+            // Heading (# .. ######)
+            m = t.match(/^(#{1,6})\s+(.*)$/);
+            if (m) {
+                closeLists();
+                var size = m[1].length === 1 ? 5 : (m[1].length === 2 ? 4 : 3);
+                out += '<p><b><font size="' + size + '">' + inlineMd(m[2]) + "</font></b></p>";
+                continue;
+            }
+
+            // Horizontal rule
+            if (/^([-*_])(\s*\1){2,}$/.test(t)) {
+                closeLists();
+                out += "<p>" + inlineMd("─ ─ ─ ─ ─ ─ ─ ─ ─") + "</p>";
+                continue;
+            }
+
+            // Bullet list
+            m = t.match(/^[-*+]\s+(.*)$/);
+            if (m) {
+                if (inOl) { out += "</ol>"; inOl = false; }
+                if (!inUl) { out += "<ul>"; inUl = true; }
+                out += "<li>" + inlineMd(m[1]) + "</li>";
+                continue;
+            }
+
+            // Numbered list
+            m = t.match(/^\d+[.)]\s+(.*)$/);
+            if (m) {
+                if (inUl) { out += "</ul>"; inUl = false; }
+                if (!inOl) { out += "<ol>"; inOl = true; }
+                out += "<li>" + inlineMd(m[1]) + "</li>";
+                continue;
+            }
+
+            // Blockquote
+            m = t.match(/^>\s?(.*)$/);
+            if (m) {
+                closeLists();
+                out += "<blockquote>" + inlineMd(m[1]) + "</blockquote>";
+                continue;
+            }
+
+            closeLists();
+            out += inlineMd(line) + "<br>";
         }
-        if (inList) out += "</ul>";
+        if (inCode) flushCode();
+        closeLists();
         return out;
     }
 
