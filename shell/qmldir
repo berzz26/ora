@@ -1,4 +1,4 @@
-module QuickAsk
+module Ora
 singleton Theme 1.0 Theme.qml
 InputPill 1.0 InputPill.qml
 ResponsePanel 1.0 ResponsePanel.qml

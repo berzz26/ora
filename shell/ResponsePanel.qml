@@ -11,7 +11,7 @@ Item {
     property string question: ""
     property bool hasError: false
     property bool isStreaming: false
-    property string headerLabel: hasError ? "QUICKASK" : "QUICK EXPLANATION"
+    property string headerLabel: hasError ? "ORA" : "QUICK EXPLANATION"
     property string footerLabel: "Gemini Flash-Lite"
 
     signal copyRequested()

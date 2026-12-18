@@ -148,7 +148,7 @@ ShellRoot {
         screen: root.focusedScreen()
 
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "quickask-overlay"
+        WlrLayershell.namespace: "ora-overlay"
         WlrLayershell.keyboardFocus: root.shown
             ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         // Do not reserve layout space. The pill floats below the bar.
@@ -472,10 +472,10 @@ ShellRoot {
         property string pendingId: ""
         property int requestSerial: 0
         readonly property string backendPath: {
-            var configured = Quickshell.env("QUICKASK_BACKEND");
+            var configured = Quickshell.env("ORA_BACKEND");
             return configured && configured.length > 0
                 ? configured
-                : Quickshell.shellPath("../backend/quickask-backend");
+                : Quickshell.shellPath("../backend/ora-backend");
         }
 
         function ask(q) {
@@ -533,7 +533,7 @@ ShellRoot {
             try {
                 event = JSON.parse(line);
             } catch (error) {
-                console.warn("quickask: ignored malformed backend event");
+                console.warn("ora: ignored malformed backend event");
                 return;
             }
             if (event && event.type === "ready") {
@@ -607,22 +607,22 @@ ShellRoot {
             onRead: function (line) {
                 // Backend diagnostics intentionally stay on stderr. Quickshell
                 // forwards them to its own log, never to the UI.
-                if (line.trim() !== "") console.warn("quickask backend: " + line);
+                if (line.trim() !== "") console.warn("ora backend: " + line);
             }
         }
 
         onExited: function (exitCode, exitStatus) {
             if (root.shown && backend.pendingId !== "") {
                 backend.pendingId = "";
-                root.streamedText = "QuickAsk stopped unexpectedly. Try again.";
+                root.streamedText = "oRa stopped unexpectedly. Try again.";
                 root.uiState = "error";
             }
         }
     }
 
-    // ───────────────────────── IPC: `qs ipc call quickask toggle` ─────────────────────────
+    // ───────────────────────── IPC: `qs ipc call ora toggle` ─────────────────────────
     IpcHandler {
-        target: "quickask"
+        target: "ora"
 
         function toggle() {
             if (root.shown) root.dismiss();
