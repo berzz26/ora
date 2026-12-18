@@ -171,12 +171,12 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.max(
                 root.contentMinHeight,
-                Math.min(answerText.implicitHeight, Theme.responseMaxHeight)
+                Math.min(answerText.contentHeight, Theme.responseMaxHeight)
             )
             Layout.minimumHeight: root.hasError ? 44 : root.contentMinHeight
             Layout.maximumHeight: Theme.responseMaxHeight
             contentWidth: width
-            contentHeight: answerText.implicitHeight
+            contentHeight: answerText.contentHeight
             clip: true
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
@@ -194,10 +194,14 @@ Item {
                 }
             }
 
-            Text {
+            // Read-only TextEdit (plain Text has no selection support in
+            // Qt6): drag to select, double-click selects a word. Gray
+            // selection matching the input field; the selection is
+            // auto-copied once the drag settles (see copyTimer below).
+            TextEdit {
                 id: answerText
                 width: answerView.width
-                height: implicitHeight
+                height: contentHeight
                 text: {
                     if (root.hasError) {
                         var msg = root.text || "Something went wrong.";
@@ -208,18 +212,22 @@ Item {
                         t += " <font color='" + Theme.foreground + "'>▍</font>";
                     return t.length > 0 ? root.mdToHtml(t) : "";
                 }
-                textFormat: root.hasError ? Text.PlainText : Text.RichText
+                textFormat: root.hasError ? TextEdit.PlainText : TextEdit.RichText
                 color: root.hasError ? Theme.textSecondary : Theme.foreground
-                wrapMode: Text.Wrap
+                wrapMode: TextEdit.WordWrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
-                lineHeight: 1.52
-                // Drag to select (double-click selects a word too). Gray
-                // selection, matching the input field. The selection is
-                // auto-copied to the clipboard once the drag settles.
+                readOnly: true
                 selectByMouse: true
                 persistentSelection: true
+                activeFocusOnPress: false
+                cursorVisible: false
                 selectionColor: Theme.selectionBackground
+                selectedTextColor: Theme.selectionForeground
+                onSelectedTextChanged: {
+                    if (selectedText !== "") copyTimer.restart();
+                    else copyTimer.stop();
+                }
                 onLinkActivated: function (link) {
                     Quickshell.execDetached(["xdg-open", link]);
                 }
@@ -227,9 +235,7 @@ Item {
 
             // Debounced auto-copy: fires 400ms after the selection stops
             // changing (i.e. the drag settled), so partial drags don't
-            // clobber the clipboard mid-gesture. Plain Text exposes no
-            // selection-changed signal in this Qt version, so a light
-            // poll watches `selectedText` instead.
+            // clobber the clipboard mid-gesture.
             Timer {
                 id: copyTimer
                 interval: 400
@@ -237,22 +243,6 @@ Item {
                 onTriggered: {
                     if (answerText.selectedText.trim() !== "")
                         Quickshell.execDetached(["wl-copy", "--", answerText.selectedText]);
-                }
-            }
-
-            Timer {
-                id: selectionPoll
-                interval: 150
-                repeat: true
-                running: root.visible
-                property string lastSelection: ""
-                onTriggered: {
-                    var s = answerText.selectedText || "";
-                    if (s !== lastSelection) {
-                        lastSelection = s;
-                        if (s !== "") copyTimer.restart();
-                        else copyTimer.stop();
-                    }
                 }
             }
         }
