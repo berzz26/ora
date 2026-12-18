@@ -1,6 +1,6 @@
 # oRa
 
-oRa is a small, keyboard-first contextual explanation overlay for Omarchy. It is a resident Quickshell/QML surface with a resident Rust companion process. Each invocation is one independent Gemini request; no history, database, account, browser runtime, or background network connection is used.
+oRa is a small, keyboard-first contextual explanation overlay for Omarchy. It is a resident Quickshell/QML surface with a resident Rust companion process. Each invocation is one independent Gemini request; no history, database, account, browser runtime, or background network connection is used. Response text can be drag-selected with the mouse (double-click selects a word); the selection is automatically copied to the clipboard via `wl-copy` once the drag settles, in addition to the footer Copy button / `Ctrl+C` for the full answer.
 
 ## Architecture
 
