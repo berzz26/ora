@@ -180,7 +180,9 @@ Item {
             clip: true
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
-            interactive: root.scrollable
+            // Once a drag starts selecting text, stop flicking so a long
+            // vertical selection isn't stolen by the scroll gesture.
+            interactive: root.scrollable && answerText.selectedText === ""
             maximumFlickVelocity: 900
 
             ScrollBar.vertical: ScrollBar {
@@ -212,11 +214,34 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontBody
                 lineHeight: 1.52
+                // Drag to select (double-click selects a word too). Gray
+                // selection, matching the input field. The selection is
+                // auto-copied to the clipboard once the drag settles.
+                selectByMouse: true
+                persistentSelection: true
+                selectionColor: Theme.selectionBackground
+                selectedTextColor: Theme.selectionForeground
+                onSelectedTextChanged: {
+                    if (selectedText !== "") copyTimer.restart();
+                    else copyTimer.stop();
+                }
                 onLinkActivated: function (link) {
                     Quickshell.execDetached(["xdg-open", link]);
                 }
             }
 
+            // Debounced auto-copy: fires 400ms after the selection stops
+            // changing (i.e. the drag settled), so partial drags don't
+            // clobber the clipboard mid-gesture.
+            Timer {
+                id: copyTimer
+                interval: 400
+                repeat: false
+                onTriggered: {
+                    if (answerText.selectedText.trim() !== "")
+                        Quickshell.execDetached(["wl-copy", "--", answerText.selectedText]);
+                }
+            }
         }
 
         Rectangle {
