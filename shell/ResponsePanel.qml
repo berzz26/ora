@@ -39,7 +39,8 @@ Item {
 
     function inlineMd(s) {
         s = s.replace(/`([^`\n]+)`/g, function (m, c) {
-            return '<font face="' + Theme.monoFontFamily + '" color="' + Theme.accent + '">' + c + "</font>";
+            // Inline code: mono + full-strength foreground, never a hue.
+            return '<font face="' + Theme.monoFontFamily + '" color="' + Theme.foreground + '">' + c + "</font>";
         });
         s = s.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
         s = s.replace(/\*([^*\n]+)\*/g, "<i>$1</i>");
@@ -84,7 +85,9 @@ Item {
         anchors.right: parent.right
         spacing: 10
 
-        // ── Header row (accent glyph + label) ──
+        // ── Header row: glyph + eyebrow label (+ solid error badge) ──
+        // Eyebrow: 10px uppercase, wide tracking, muted. Errors are conveyed
+        // with an inverted solid badge, never a colored icon (skill rule).
         Row {
             id: headerRow
             Layout.topMargin: 3
@@ -93,9 +96,9 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "\u2726"
-                color: root.hasError ? Theme.danger : Theme.accent
+                color: Theme.textMuted
                 font.family: Theme.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: Theme.fontMicro
             }
 
             Text {
@@ -103,9 +106,29 @@ Item {
                 text: root.headerLabel
                 color: Theme.textMuted
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontMicro
-                font.weight: Font.Medium
+                font.pixelSize: Theme.fontEyebrow
+                font.weight: Font.DemiBold
                 font.letterSpacing: 1.4
+            }
+
+            // Solid badge: primary fill (foreground), label does the talking.
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.hasError
+                width: errorBadgeLabel.implicitWidth + 14
+                height: 18
+                radius: Theme.radiusBadge
+                color: Theme.foreground
+
+                Text {
+                    id: errorBadgeLabel
+                    anchors.centerIn: parent
+                    text: "Error"
+                    color: Theme.primaryForeground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontMicro
+                    font.weight: Font.Medium
+                }
             }
         }
 
@@ -116,20 +139,13 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 34
 
+            // Inset panel: muted fill + single border, small radius.
             Rectangle {
                 anchors.fill: parent
-                radius: 10
-                color: Qt.rgba(1, 1, 1, 0.035)
-                border.color: Qt.rgba(1, 1, 1, 0.055)
-            }
-
-            Rectangle {
-                width: 2
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                color: Theme.accent
-                opacity: 0.8
+                radius: Theme.radiusControl
+                color: Theme.muted
+                border.color: Theme.border
+                border.width: 1
             }
 
             Text {
@@ -172,7 +188,7 @@ Item {
                 contentItem: Rectangle {
                     implicitWidth: 3
                     radius: 1.5
-                    color: Theme.borderStronger
+                    color: Theme.ring
                 }
             }
 
@@ -187,14 +203,14 @@ Item {
                     }
                     var t = root.text;
                     if (root.isStreaming && t.length > 0)
-                        t += " <font color='" + Theme.accent + "'>▍</font>";
+                        t += " <font color='" + Theme.foreground + "'>▍</font>";
                     return t.length > 0 ? root.mdToHtml(t) : "";
                 }
                 textFormat: root.hasError ? Text.PlainText : Text.RichText
-                color: root.hasError ? Theme.textSecondary : Theme.textPrimary
+                color: root.hasError ? Theme.textSecondary : Theme.foreground
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
-                font.pixelSize: 14
+                font.pixelSize: Theme.fontBody
                 lineHeight: 1.52
                 onLinkActivated: function (link) {
                     Quickshell.execDetached(["xdg-open", link]);
@@ -206,7 +222,7 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            color: Qt.rgba(1, 1, 1, 0.07)
+            color: Theme.border
         }
 
         // ── Footer row: model label + actions ──
@@ -229,7 +245,7 @@ Item {
                 // Follow-up hint while / after reading
                 visible: !root.hasError && !root.isStreaming
                 text: "Ctrl+Enter follow-up · Esc"
-                color: Theme.textMuted
+                color: Theme.textFaint
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontMicro
             }

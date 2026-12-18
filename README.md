@@ -96,15 +96,9 @@ The equivalent raw Hyprland binding, for non-Omarchy configs, is:
 bind = SUPER, A, exec, qs ipc call quickask toggle
 ```
 
-## Blur
+## Appearance
 
-QuickAsk remains legible without compositor blur. For the glass treatment, add a user layer rule in the same Omarchy `looknfeel.lua` style used by the existing bar configuration:
-
-```lua
-hl.layer_rule({ match = { namespace = "quickask-overlay" }, blur = true, ignore_alpha = 0.16 })
-```
-
-Keep this optional and merge it with the existing user customization; do not edit `/usr/share/omarchy`.
+The overlay uses a strict monochrome (Vercel-style) palette defined in `shell/Theme.qml`: pure neutral grays (`#0a0a0a` canvas, `#101010` card, `#fafafa` foreground, `#262626` 1px borders), small radii (12px card, 6px controls), no gradients, and no glass/blur treatment. State is shown with fill, border, and label (e.g. an inverted solid badge for errors), never color. There is no accent color to configure; legacy `accent_color` / `blur_enabled` keys in existing configs are ignored. Compositor blur rules for the `quickask-overlay` namespace are therefore unnecessary (and not recommended).
 
 ## IPC protocol
 
@@ -113,6 +107,8 @@ QML to Rust:
 ```json
 {"type":"ask","request_id":"req_1","question":"What is eventual consistency?"}
 {"type":"cancel","request_id":"req_1"}
+{"type":"attach_image"}
+{"type":"detach_image"}
 ```
 
 Rust to QML:
@@ -122,7 +118,15 @@ Rust to QML:
 {"type":"chunk","request_id":"req_1","text":"..."}
 {"type":"completed","request_id":"req_1","model_version":"..."}
 {"type":"error","request_id":"req_1","message":"..."}
+{"type":"image_attached","mime_type":"image/png","size_bytes":1234}
+{"type":"image_detached"}
+{"type":"image_error","message":"...","no_image":true}
 ```
+
+## Clipboard images
+
+Press `Ctrl+V` in the input (or in a response, to start a follow-up) to attach an image from the Wayland clipboard (`wl-paste`). The backend reads PNG/JPEG/WebP/GIF (max 10 MB), base64-encodes it, and sends it as Gemini `inlineData` alongside your question — type a question about the image, or press `Enter` with no text to have it described. An attach chip (`PNG · 1.2 MB ✕`) shows the attachment; click it to detach. If the clipboard holds no image, `Ctrl+V` falls back to a normal text paste. The image stays attached across retries and follow-ups until you detach it, paste a new one, or dismiss/re-summon the overlay. Text-only questions are unchanged.
+
 
 ## Verification performed
 
@@ -138,4 +142,4 @@ Rust to QML:
 - A real Gemini request requires a configured key and network access; this environment had no key, so a live API stream was not sent.
 - Visual, clipboard, shortcut, multi-monitor, and idle RSS/CPU measurements still need to be run inside the user’s actual Omarchy session.
 - Markdown rendering is intentionally lightweight and supports only the small inline/bullet subset implemented by `ResponsePanel.qml`.
-- Voice, selected-text context, text-to-speech, and additional providers are not implemented.
+- Voice, selected-text context, text-to-speech, and additional providers are not implemented. Clipboard images are supported (see above); file drag-and-drop is not.

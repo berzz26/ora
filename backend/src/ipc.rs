@@ -3,12 +3,17 @@
 //! QML → Rust:
 //!   {"type":"ask","request_id":"r1","question":"..."}
 //!   {"type":"cancel","request_id":"r1"}
+//!   {"type":"attach_image"}   (backend reads the Wayland clipboard image)
+//!   {"type":"detach_image"}
 //!
 //! Rust → QML (one JSON object per line on stdout):
 //!   {"type":"started","request_id":"r1"}
 //!   {"type":"chunk","request_id":"r1","text":"..."}
 //!   {"type":"completed","request_id":"r1","model_version":"..."}
 //!   {"type":"error","request_id":"r1","message":"..."}
+//!   {"type":"image_attached","mime_type":"image/png","size_bytes":1234}
+//!   {"type":"image_detached"}
+//!   {"type":"image_error","message":"...","no_image":true}
 
 use serde::Deserialize;
 
@@ -25,6 +30,10 @@ pub enum IpcCommand {
     Cancel {
         request_id: String,
     },
+    /// Read the clipboard image (via wl-paste) and attach it to the next ask.
+    AttachImage,
+    /// Drop any attached image.
+    DetachImage,
 }
 
 #[cfg(test)]
@@ -65,6 +74,14 @@ mod tests {
             IpcCommand::SetCaptureHidden { value } => assert!(!value),
             _ => panic!("wrong variant"),
         }
+    }
+
+    #[test]
+    fn parses_attach_and_detach_image() {
+        let a: IpcCommand = serde_json::from_str(r#"{"type":"attach_image"}"#).unwrap();
+        assert!(matches!(a, IpcCommand::AttachImage));
+        let d: IpcCommand = serde_json::from_str(r#"{"type":"detach_image"}"#).unwrap();
+        assert!(matches!(d, IpcCommand::DetachImage));
     }
 
     #[test]

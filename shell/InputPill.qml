@@ -6,6 +6,9 @@ Rectangle {
     id: root
 
     signal submit(string question)
+    // Ctrl+V pressed: shell tries to attach a clipboard image first and
+    // falls back to a text paste (see `pasteText`) when there is none.
+    signal pasteImageRequested()
     property string placeholderText: "What would you like explained?"
 
     implicitHeight: 34
@@ -18,6 +21,12 @@ Rectangle {
     function takeFocus() {
         field.forceActiveFocus();
         field.cursorPosition = field.text.length;
+    }
+
+    // Text fallback for Ctrl+V when the clipboard holds no image.
+    function pasteText() {
+        field.forceActiveFocus();
+        field.paste();
     }
 
     onVisibleChanged: {
@@ -36,14 +45,15 @@ Rectangle {
         anchors.fill: parent
         spacing: 14
 
-        // Accent glyph
+        // Brand glyph — neutral foreground, muted when idle (no accent hue)
         Text {
             Layout.leftMargin: 6
             text: "\u2726"
-            color: Theme.accent
+            color: field.activeFocus ? Theme.foreground : Theme.textMuted
             font.family: Theme.fontFallback
             font.pixelSize: 16
             Layout.alignment: Qt.AlignVCenter
+            Behavior on color { ColorAnimation { duration: Theme.motionFast } }
         }
 
         // Input area (fills the pill)
@@ -53,19 +63,20 @@ Rectangle {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
 
-            color: Theme.textPrimary
+            color: Theme.foreground
             font.family: Theme.fontFallback
-            font.pixelSize: 15
+            font.pixelSize: Theme.fontBody
             cursorVisible: activeFocus
             cursorDelegate: Rectangle {
                 implicitWidth: 2
                 radius: 1
-                color: Theme.accent
+                color: Theme.foreground
                 visible: parent.activeFocus
             }
             selectByMouse: true
-            selectionColor: Theme.accentSecondary
-            selectedTextColor: Theme.bgBase
+            // Gray selection (skill dark --selection), never a hue.
+            selectionColor: Theme.selectionBackground
+            selectedTextColor: Theme.selectionForeground
             clip: true
             verticalAlignment: TextInput.AlignVCenter
             persistentSelection: false
@@ -76,6 +87,18 @@ Rectangle {
                     return;
                 if (text.trim() !== "")
                     root.submit(text);
+                else
+                    root.submit("");
+            }
+
+            // Intercept Ctrl+V before the built-in text paste so an
+            // image on the clipboard can be attached instead. The shell
+            // calls pasteText() back if there is no image.
+            Keys.onPressed: function (event) {
+                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
+                    event.accepted = true;
+                    root.pasteImageRequested();
+                }
             }
 
             Text {
@@ -84,20 +107,21 @@ Rectangle {
                 text: root.placeholderText
                 color: Theme.textMuted
                 font.family: Theme.fontFallback
-                font.pixelSize: 15
+                font.pixelSize: Theme.fontBody
                 visible: field.text === ""
             }
         }
 
-        // Keyboard hint chip
+        // Keyboard hint chip — muted fill + 1px border, small radius (badge)
         Rectangle {
             Layout.rightMargin: 2
             Layout.alignment: Qt.AlignVCenter
             width: hintRow.width + 16
             height: 22
-            radius: 11
-            color: Qt.rgba(1, 1, 1, 0.04)
-            border.color: Qt.rgba(1, 1, 1, 0.07)
+            radius: Theme.radiusControl
+            color: Theme.muted
+            border.color: Theme.border
+            border.width: 1
 
             RowLayout {
                 id: hintRow

@@ -37,9 +37,10 @@ pub struct Ai {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Appearance {
+    // Monochrome theme: no accent color and no glass/blur toggle. Unknown
+    // legacy keys (`accent_color`, `blur_enabled`) in existing config files
+    // are ignored by serde, so old configs keep loading unchanged.
     pub background_opacity: f32,
-    pub blur_enabled: bool,
-    pub accent_color: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -49,7 +50,9 @@ pub struct CaptureConfig {
 }
 
 impl Default for CaptureConfig {
-    fn default() -> Self { Self { hide: true } }
+    fn default() -> Self {
+        Self { hide: true }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -59,7 +62,11 @@ pub struct Shortcuts {
 }
 
 impl Default for Shortcuts {
-    fn default() -> Self { Self { toggle: "SUPER+A".into() } }
+    fn default() -> Self {
+        Self {
+            toggle: "SUPER+A".into(),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -100,9 +107,7 @@ impl Default for Ai {
 impl Default for Appearance {
     fn default() -> Self {
         Appearance {
-            background_opacity: 0.94,
-            blur_enabled: true,
-            accent_color: "#B7A0FF".into(),
+            background_opacity: 1.0,
         }
     }
 }
@@ -149,6 +154,8 @@ mod tests {
 
             [appearance]
             background_opacity = 0.9
+            accent_color = '#ffffff'
+            blur_enabled = true
             "#,
         )
         .unwrap();
@@ -156,7 +163,8 @@ mod tests {
         assert_eq!(s.general.top_offset, 12); // default kept
         assert_eq!(s.ai.model, "gemini-3.5-flash");
         assert_eq!(s.ai.timeout_seconds, 20); // default kept
-        assert_eq!(s.appearance.accent_color, "#B7A0FF");
+        // Legacy accent/blur keys above parse but are ignored (monochrome theme).
+        assert_eq!(s.appearance.background_opacity, 0.9);
         assert!(s.capture.hide);
     }
 

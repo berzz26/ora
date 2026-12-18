@@ -11,10 +11,12 @@ temperature = 0.3
 max_output_tokens = 300
 timeout_seconds = 20
 
+# Monochrome theme (Vercel-style neutral palette): solid card surface,
+# 1px borders, no accent color. background_opacity is clamped to >= 0.95
+# in the shell for legibility; legacy accent_color/blur_enabled keys in
+# existing configs are ignored.
 [appearance]
-background_opacity = 0.94
-blur_enabled = true
-accent_color = "#B7A0FF"
+background_opacity = 1.0
 
 [shortcuts]
 toggle = "SUPER+A"

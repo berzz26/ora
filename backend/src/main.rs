@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use config::{config_path, Settings};
 use ipc::IpcCommand;
-use provider::{AIProvider, StreamEvent};
+use provider::{AttachedImage, AIProvider, StreamEvent};
 
 fn main() {
     let settings = Settings::load();
@@ -156,6 +156,10 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
     }
 
     let mut current: Option<(String, CancellationToken)> = None;
+    // Image pasted from the clipboard (Ctrl+V in the UI). Retained across
+    // asks so retries/follow-ups keep context; cleared on detach or
+    // replaced by a new paste. The UI clears it on a fresh summon.
+    let mut attached_image: Option<AttachedImage> = None;
     let generation = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel::<(u64, String)>();
 
@@ -211,8 +215,9 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
                         let done = done_tx.clone();
                         let done_id = request_id.clone();
                         let done_token = token.clone();
+                        let image = attached_image.clone();
                         tokio::spawn(async move {
-                            prov.stream_answer(question, ev_tx, done_token).await;
+                            prov.stream_answer(question, image, ev_tx, done_token).await;
                             let _ = done.send((gen, done_id));
                         });
 
@@ -237,7 +242,40 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
                             }
                         });
                     }
-                    Ok(IpcCommand::SetCaptureHidden { value }) => {
+                    Ok(IpcCommand::AttachImage) => {
+                    match read_clipboard_image().await {
+                        Ok(img) => {
+                            let size = img.data_base64.len();
+                            let mime = img.mime_type.clone();
+                            attached_image = Some(img);
+                            // size_bytes is the base64 length (close enough for
+                            // the UI label); decoding happens server-side.
+                            let _ = out
+                                .emit_raw(&serde_json::json!({
+                                    "type": "image_attached",
+                                    "mime_type": mime,
+                                    "size_bytes": size,
+                                }))
+                                .await;
+                        }
+                        Err((msg, no_image)) => {
+                            let _ = out
+                                .emit_raw(&serde_json::json!({
+                                    "type": "image_error",
+                                    "message": msg,
+                                    "no_image": no_image,
+                                }))
+                                .await;
+                        }
+                    }
+                }
+                Ok(IpcCommand::DetachImage) => {
+                    attached_image = None;
+                    let _ = out
+                        .emit_raw(&serde_json::json!({ "type": "image_detached" }))
+                        .await;
+                }
+                Ok(IpcCommand::SetCaptureHidden { value }) => {
                         match set_capture_hidden(value) {
                             Ok(()) => {
                                 if !out
@@ -273,6 +311,84 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
     }
 }
 
+/// Image MIME types accepted from the clipboard, in preference order.
+const CLIPBOARD_IMAGE_TYPES: &[&str] = &["image/png", "image/jpeg", "image/webp", "image/gif"];
+/// Reject absurd clipboard payloads before base64-inflating them.
+const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+
+/// Read an image off the Wayland clipboard with `wl-paste`.
+/// Returns `(message, is_no_image)` on failure; `is_no_image` lets the UI
+/// fall back to a plain text paste for Ctrl+V.
+async fn read_clipboard_image() -> Result<AttachedImage, (String, bool)> {
+    let types_out = tokio::process::Command::new("wl-paste")
+        .args(["--list-types"])
+        .output()
+        .await
+        .map_err(|e| (format!("wl-paste unavailable: {e}"), false))?;
+    if !types_out.status.success() {
+        return Err(("Couldn't read the clipboard.".into(), true));
+    }
+    let offered = String::from_utf8_lossy(&types_out.stdout);
+    let mime = CLIPBOARD_IMAGE_TYPES
+        .iter()
+        .find(|t| offered.lines().any(|l| l.trim() == **t))
+        .map(|t| t.to_string());
+    let Some(wanted) = mime else {
+        return Err((
+            "No image on the clipboard — copy a screenshot or image first.".into(),
+            true,
+        ));
+    };
+
+    let img_out = tokio::process::Command::new("wl-paste")
+        .args(["--type", &wanted, "--no-newline"])
+        .output()
+        .await
+        .map_err(|e| (format!("wl-paste unavailable: {e}"), false))?;
+    if !img_out.status.success() || img_out.stdout.is_empty() {
+        return Err(("Couldn't read that image from the clipboard.".into(), false));
+    }
+    if img_out.stdout.len() > MAX_IMAGE_BYTES {
+        return Err(("That image is too large to attach (max 10 MB).".into(), false));
+    }
+    // Trust magic bytes over the advertised type when they disagree.
+    let mime_type = sniff_image_mime(&img_out.stdout).unwrap_or(wanted);
+    Ok(AttachedImage {
+        mime_type,
+        data_base64: base64_encode(&img_out.stdout),
+    })
+}
+
+/// Sniff an image MIME type from magic bytes.
+fn sniff_image_mime(data: &[u8]) -> Option<String> {
+    if data.len() >= 4 && data[..4] == [0x89, b'P', b'N', b'G'] {
+        Some("image/png".into())
+    } else if data.len() >= 3 && data[..3] == [0xFF, 0xD8, 0xFF] {
+        Some("image/jpeg".into())
+    } else if data.len() >= 4 && &data[..4] == b"GIF8" {
+        Some("image/gif".into())
+    } else if data.len() >= 12 && &data[..4] == b"RIFF" && &data[8..12] == b"WEBP" {
+        Some("image/webp".into())
+    } else {
+        None
+    }
+}
+
+/// Standard-alphabet base64 (no line wrapping). Kept dependency-free.
+fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { TABLE[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
 fn set_capture_hidden(value: bool) -> Result<(), Box<dyn std::error::Error>> {
     let mut cfg = Settings::load();
     cfg.capture.hide = value;
@@ -304,4 +420,34 @@ fn wrap_event(request_id: &str, ev: &StreamEvent) -> String {
         }
     }
     Value::Object(obj).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_known_vectors() {
+        assert_eq!(base64_encode(b""), "");
+        assert_eq!(base64_encode(b"f"), "Zg==");
+        assert_eq!(base64_encode(b"fo"), "Zm8=");
+        assert_eq!(base64_encode(b"foo"), "Zm9v");
+        assert_eq!(base64_encode(b"foob"), "Zm9vYg==");
+        assert_eq!(base64_encode(b"fooba"), "Zm9vYmE=");
+        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64_encode(&[0x89, b'P', b'N', b'G']), "iVBORw==");
+    }
+
+    #[test]
+    fn sniff_mime_magic() {
+        assert_eq!(sniff_image_mime(&[0x89, b'P', b'N', b'G', 0]), Some("image/png".into()));
+        assert_eq!(sniff_image_mime(&[0xFF, 0xD8, 0xFF, 0]), Some("image/jpeg".into()));
+        assert_eq!(sniff_image_mime(b"GIF89a"), Some("image/gif".into()));
+        let mut webp = b"RIFF".to_vec();
+        webp.extend_from_slice(&[0, 0, 0, 0]);
+        webp.extend_from_slice(b"WEBP");
+        assert_eq!(sniff_image_mime(&webp), Some("image/webp".into()));
+        assert_eq!(sniff_image_mime(b"plain text"), None);
+        assert_eq!(sniff_image_mime(b""), None);
+    }
 }

@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::config::Ai;
 use crate::error::AppError;
-use crate::provider::{failed_event, AIProvider, StreamEvent, SYSTEM_INSTRUCTION};
+use crate::provider::{failed_event, AIProvider, AttachedImage, StreamEvent, SYSTEM_INSTRUCTION};
 
 const API_BASE: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -45,14 +45,24 @@ impl GeminiProvider {
         }
     }
 
-    fn request_body(&self, question: &str) -> Value {
+    fn request_body(&self, question: &str, image: Option<&AttachedImage>) -> Value {
+        let mut parts: Vec<Value> = Vec::new();
+        if let Some(img) = image {
+            parts.push(json!({
+                "inlineData": {
+                    "mimeType": img.mime_type,
+                    "data": img.data_base64
+                }
+            }));
+        }
+        parts.push(json!({ "text": question }));
         json!({
             "systemInstruction": {
                 "parts": [{ "text": SYSTEM_INSTRUCTION }]
             },
             "contents": [{
                 "role": "user",
-                "parts": [{ "text": question }]
+                "parts": parts
             }],
             "generationConfig": {
                 "temperature": self.temperature,
@@ -93,6 +103,7 @@ impl AIProvider for GeminiProvider {
     async fn stream_answer(
         &self,
         question: String,
+        image: Option<AttachedImage>,
         tx: mpsc::Sender<StreamEvent>,
         cancel: CancellationToken,
     ) {
@@ -101,7 +112,7 @@ impl AIProvider for GeminiProvider {
             return;
         }
 
-        let body = self.request_body(&question);
+        let body = self.request_body(&question, image.as_ref());
         let deadline = tokio::time::Instant::now() + self.timeout;
 
         let response = tokio::select! {
@@ -389,7 +400,7 @@ mod tests {
     fn request_body_shape() {
         let ai = crate::config::Ai::default();
         let p = GeminiProvider::new(&ai, "k".into());
-        let b = p.request_body("why?");
+        let b = p.request_body("why?", None);
         assert_eq!(b["contents"][0]["role"], "user");
         assert_eq!(b["contents"][0]["parts"][0]["text"], "why?");
         assert_eq!(b["generationConfig"]["maxOutputTokens"], 300);
@@ -397,5 +408,21 @@ mod tests {
             .as_str()
             .map(|s| s.contains("concise"))
             .unwrap_or(false));
+    }
+
+    #[test]
+    fn request_body_with_image() {
+        let ai = crate::config::Ai::default();
+        let p = GeminiProvider::new(&ai, "k".into());
+        let img = AttachedImage {
+            mime_type: "image/png".into(),
+            data_base64: "aGVsbG8=".into(),
+        };
+        let b = p.request_body("describe it", Some(&img));
+        let parts = b["contents"][0]["parts"].as_array().unwrap();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0]["inlineData"]["mimeType"], "image/png");
+        assert_eq!(parts[0]["inlineData"]["data"], "aGVsbG8=");
+        assert_eq!(parts[1]["text"], "describe it");
     }
 }

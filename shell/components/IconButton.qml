@@ -1,6 +1,9 @@
 import QtQuick
 import "../"
 
+// Ghost icon button (skill `variant="ghost"`, `icon-sm` = size-8):
+// transparent at rest, muted/accent fill on hover, muted-foreground glyph
+// that inverts to foreground when active. No border, no hue, subtle press.
 Rectangle {
     id: root
 
@@ -10,28 +13,32 @@ Rectangle {
     property string tooltip: ""
     property bool enabled: true
 
-    // Hover color transition
-    property color hoverFill: mouseArea.containsMouse || mouseArea.pressed
-        ? Theme.bgElevated
-        : "transparent"
+    readonly property bool hovered: mouseArea.containsMouse
+    readonly property bool pressed: mouseArea.pressed
+
+    property color hoverFill: (hovered || pressed) ? Theme.accentSurface : "transparent"
 
     implicitWidth: Math.max(Theme.buttonSize, label.implicitWidth + 18)
     implicitHeight: Theme.buttonSize
     radius: Theme.radiusControl
 
     color: hoverFill
-    opacity: enabled ? 1.0 : 0.3
+    opacity: enabled ? 1.0 : 0.35
+    scale: pressed ? 0.985 : 1.0
+    transformOrigin: Item.Center
 
-    Behavior on color { ColorAnimation { duration: 100 } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+    Behavior on scale { NumberAnimation { duration: Theme.motionFast; easing.type: Easing.OutCubic } }
 
     Text {
         anchors.centerIn: parent
         id: label
         text: root.symbol
-        color: mouseArea.pressed ? Theme.textPrimary : Theme.textSecondary
+        color: (root.hovered || root.pressed) ? Theme.foreground : Theme.textMuted
         font.family: Theme.fontFamily
-        font.pixelSize: root.symbol.length > 1 ? 12 : 14
+        font.pixelSize: root.symbol.length > 1 ? Theme.fontMeta : Theme.fontBody
         font.weight: root.symbol.length > 1 ? Font.Medium : Font.Normal
+        Behavior on color { ColorAnimation { duration: Theme.motionFast } }
     }
 
     MouseArea {

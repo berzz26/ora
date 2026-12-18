@@ -9,6 +9,13 @@ use crate::error::AppError;
 
 pub mod gemini;
 
+/// An image attached to a question (base64-encoded, ready for `inlineData`).
+#[derive(Debug, Clone)]
+pub struct AttachedImage {
+    pub mime_type: String,
+    pub data_base64: String,
+}
+
 /// Anything a provider sends back while answering a single question.
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -27,6 +34,7 @@ pub trait AIProvider: Send + Sync {
     async fn stream_answer(
         &self,
         question: String,
+        image: Option<AttachedImage>,
         tx: mpsc::Sender<StreamEvent>,
         cancel: CancellationToken,
     );
