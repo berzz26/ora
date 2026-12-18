@@ -140,7 +140,9 @@ Item {
             }
 
             closeLists();
-            out += inlineMd(line) + "<br>";
+            // TextEdit has no lineHeight property (unlike Text), so use
+            // proportional CSS line-height on the paragraph block.
+            out += '<p style="line-height:140%">' + inlineMd(line) + "</p>";
         }
         if (inCode) flushCode();
         closeLists();
