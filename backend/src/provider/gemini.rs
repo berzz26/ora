@@ -140,7 +140,7 @@ impl AIProvider for GeminiProvider {
                 429 => AppError::RateLimited,
                 c if (500..600).contains(&c) => {
                     eprintln!(
-                        "quickask: gemini http {c} ({})",
+                        "ora: gemini http {c} ({})",
                         short_reason(&body_text, 200)
                     );
                     AppError::ServerStatus(c)
@@ -152,7 +152,7 @@ impl AIProvider for GeminiProvider {
                     {
                         AppError::ContentBlocked
                     } else {
-                        eprintln!("quickask: gemini http {code}: {reason}");
+                        eprintln!("ora: gemini http {code}: {reason}");
                         AppError::Protocol(reason)
                     }
                 }
@@ -205,7 +205,7 @@ impl AIProvider for GeminiProvider {
                     Ok(v) => v,
                     Err(e) => {
                         eprintln!(
-                            "quickask: bad sse payload: {e} ({:.80})",
+                            "ora: bad sse payload: {e} ({:.80})",
                             short_reason(&payload, 80)
                         );
                         continue;
@@ -245,7 +245,7 @@ impl AIProvider for GeminiProvider {
                     .await;
                 return;
             }
-            eprintln!("quickask: stream ended without finishReason; keeping partial answer");
+            eprintln!("ora: stream ended without finishReason; keeping partial answer");
         }
 
         let _ = tx.send(StreamEvent::Completed { model_version }).await;

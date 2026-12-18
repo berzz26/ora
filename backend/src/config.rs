@@ -1,6 +1,6 @@
-//! Configuration loading for quickask.
+//! Configuration loading for oRa.
 //!
-//! Reads `~/.config/quickask/config.toml` over built-in defaults.
+//! Reads `~/.config/ora/config.toml` over built-in defaults.
 //! Never reads or stores the API key here; see `credentials()` in `main.rs`.
 
 use serde::{Deserialize, Serialize};
@@ -119,7 +119,7 @@ impl Settings {
             Ok(text) => match toml::from_str::<Settings>(&text) {
                 Ok(s) => s,
                 Err(e) => {
-                    eprintln!("quickask: invalid config at {path:?}: {e}; using defaults");
+                    eprintln!("ora: invalid config at {path:?}: {e}; using defaults");
                     Settings::default()
                 }
             },
@@ -128,11 +128,11 @@ impl Settings {
     }
 }
 
-/// `~/.config/quickask/config.toml`
+/// `~/.config/ora/config.toml`
 pub fn config_path() -> std::path::PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("quickask")
+        .join("ora")
         .join("config.toml")
 }
 

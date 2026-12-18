@@ -1,4 +1,4 @@
-//! quickask backend — companion process for the Quickshell overlay.
+//! ora backend — companion process for the Quickshell overlay.
 //!
 //! Speaks JSONL on stdin/stdout, streams Gemini answers, cancels in-flight
 //! requests, and emits nothing to stdout but protocol events.
@@ -26,22 +26,22 @@ fn main() {
         .expect("tokio runtime");
 
     runtime.block_on(ipc_loop(provider, &settings));
-    eprintln!("quickask: backend stopped");
+    eprintln!("ora: backend stopped");
 }
 
 fn init_provider(settings: &Settings) -> std::sync::Arc<dyn AIProvider + Send + Sync> {
     if !matches!(settings.ai.provider.as_str(), "gemini" | "") {
         eprintln!(
-            "quickask: unknown provider {:?}, falling back to gemini",
+            "ora: unknown provider {:?}, falling back to gemini",
             settings.ai.provider
         );
     }
     match read_api_key() {
         Some(key) => std::sync::Arc::new(provider::gemini::GeminiProvider::new(&settings.ai, key)),
         None => {
-            let cfg_dir = dirs::config_dir().unwrap_or_default().join("quickask");
+            let cfg_dir = dirs::config_dir().unwrap_or_default().join("ora");
             eprintln!(
-                "quickask: no API key. Set GEMINI_API_KEY, or put api_key = \"...\" in {}/credentials (chmod 600). Then restart this shell.",
+                "ora: no API key. Set GEMINI_API_KEY, or put api_key = \"...\" in {}/credentials (chmod 600). Then restart this shell.",
                 cfg_dir.display()
             );
             // Keep running: the UI must be able to surface a helpful error.
@@ -67,7 +67,7 @@ fn read_api_key() -> Option<String> {
     // 2) Credential file (best effort, warns if group/world readable)
     let path = dirs::config_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
-        .join("quickask")
+        .join("ora")
         .join("credentials");
 
     let text = std::fs::read_to_string(&path).ok()?;
@@ -89,11 +89,11 @@ fn read_api_key() -> Option<String> {
                 let mode = meta.permissions().mode() & 0o777;
                 if mode & 0o007 != 0 {
                     eprintln!(
-                        "quickask: WARNING {path:?} is group/world readable (chmod 600 recommended)"
+                        "ora: WARNING {path:?} is group/world readable (chmod 600 recommended)"
                     );
                 }
             }
-            eprintln!("quickask: using api key from {path:?}");
+            eprintln!("ora: using api key from {path:?}");
             return Some(value);
         }
     }
@@ -189,7 +189,7 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
                         return;
                     }
                     Err(e) => {
-                        eprintln!("quickask: stdin read error: {e}");
+                        eprintln!("ora: stdin read error: {e}");
                         return;
                     }
                 };
@@ -203,7 +203,7 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
 
                         // One question at a time: supersede whatever is running.
                         if let Some((old_id, token)) = current.take() {
-                            eprintln!("quickask: superseding {old_id}");
+                            eprintln!("ora: superseding {old_id}");
                             token.cancel();
                         }
                         let gen = generation.fetch_add(1, Ordering::AcqRel) + 1;
@@ -288,22 +288,22 @@ async fn ipc_loop(provider: std::sync::Arc<dyn AIProvider + Send + Sync>, settin
                                     return;
                                 }
                             }
-                            Err(e) => eprintln!("quickask: could not persist capture setting: {e}"),
+                            Err(e) => eprintln!("ora: could not persist capture setting: {e}"),
                         }
                     }
                     Ok(IpcCommand::Cancel { request_id }) => {
                         if let Some((id, token)) = current.take() {
                             if id == request_id {
                                 token.cancel();
-                                eprintln!("quickask: cancelled {request_id}");
+                                eprintln!("ora: cancelled {request_id}");
                             } else {
-                                eprintln!("quickask: cancel ignored (active is {id})");
+                                eprintln!("ora: cancel ignored (active is {id})");
                                 current = Some((id, token));
                             }
                         }
                     }
                     Err(_) => {
-                        eprintln!("quickask: unparseable ipc line: {:.120}", line);
+                        eprintln!("ora: unparseable ipc line: {:.120}", line);
                     }
                 }
             }

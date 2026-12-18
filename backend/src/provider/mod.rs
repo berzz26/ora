@@ -41,7 +41,7 @@ pub trait AIProvider: Send + Sync {
 }
 
 /// Shared system prompt: this is an explainer, not a chat partner.
-pub const SYSTEM_INSTRUCTION: &str = r#"You are QuickAsk, a concise contextual explanation assistant.
+pub const SYSTEM_INSTRUCTION: &str = r#"You are oRa, a concise contextual explanation assistant.
 
 Your job is to explain concepts, sentences, terminology, technical details, and unfamiliar ideas.
 
@@ -67,7 +67,7 @@ Return only the explanation."#;
 /// Map an [AppError] to a `Failed` event with a user-friendly message.
 pub fn failed_event(error: AppError) -> StreamEvent {
     if let Some(detail) = error.detail() {
-        eprintln!("quickask: {detail}");
+        eprintln!("ora: {detail}");
     }
     StreamEvent::Failed {
         message: error.to_string(),
