@@ -1,6 +1,6 @@
 # oRa
 
-oRa is a small, keyboard-first contextual explanation overlay for Omarchy. It is a resident Quickshell/QML surface with a resident Rust companion process. Each invocation is one independent Gemini request; no history, database, account, browser runtime, or background network connection is used. Response text can be drag-selected with the mouse (double-click selects a word); the selection is automatically copied to the clipboard via `wl-copy` once the drag settles, in addition to the footer Copy button / `Ctrl+C` for the full answer.
+oRa is a little ask-box that floats at the top of your screen while you work in Omarchy. Press `SUPER+A` from anywhere, type a quick question — what a word means, why an error message says that, how a line of code works — and a short answer appears within a couple of seconds. Press `Esc` and it's gone: nothing is saved, there's no history or account, and every time you summon it, it starts completely fresh. You can also paste an image from your clipboard with `Ctrl+V` — a screenshot of an error, a diagram, anything — and ask about it, or just press `Enter` with no question to have it described. Drag across any answer to select part of it (it copies automatically), or use the Copy button / `Ctrl+C` for the whole thing. Answers come from Google's Gemini API using your own API key.
 
 ## Architecture
 
