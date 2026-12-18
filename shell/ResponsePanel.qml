@@ -221,7 +221,7 @@ Item {
                 persistentSelection: true
                 selectionColor: Theme.selectionBackground
                 selectedTextColor: Theme.selectionForeground
-                onSelectedTextChanged: {
+                onSelectionChanged: {
                     if (selectedText !== "") copyTimer.restart();
                     else copyTimer.stop();
                 }
