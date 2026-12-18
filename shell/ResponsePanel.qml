@@ -220,7 +220,6 @@ Item {
                 selectByMouse: true
                 persistentSelection: true
                 selectionColor: Theme.selectionBackground
-                selectedTextColor: Theme.selectionForeground
                 onLinkActivated: function (link) {
                     Quickshell.execDetached(["xdg-open", link]);
                 }
