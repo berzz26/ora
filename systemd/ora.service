@@ -1,0 +1,15 @@
+[Unit]
+Description=oRa Quickshell contextual assistant
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/qs --no-duplicate -p %h/.local/share/ora/shell/shell.qml
+Environment=ORA_BACKEND=%h/.local/share/ora/backend/ora-backend
+Environment=QT_QPA_PLATFORM=wayland
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
