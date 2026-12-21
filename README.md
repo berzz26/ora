@@ -2,6 +2,14 @@
 
 oRa is a little ask-box that floats at the top of your screen while you work in Omarchy. Press `SUPER+A` from anywhere, type a quick question — what a word means, why an error message says that, how a line of code works — and a short answer appears within a couple of seconds. Press `Esc` and it's gone: nothing is saved, there's no history or account, and every time you summon it, it starts completely fresh. You can also paste an image from your clipboard with `Ctrl+V` — a screenshot of an error, a diagram, anything — and ask about it, or just press `Enter` with no question to have it described. Drag across any answer to select part of it (it copies automatically), or use the Copy button / `Ctrl+C` for the whole thing. Answers come from Google's Gemini API using your own API key.
 
+
+<table>
+  <tr>
+    <td><img src="https://github.com/user-attachments/assets/cc2c866f-847b-44ab-b082-4ca8a97b152b" width="500"></td>
+    <td><img src="https://github.com/user-attachments/assets/c1d65d6e-6fdc-4307-a548-30e7dcab395b" width="500"></td>
+  </tr>
+</table>
+
 ## Architecture
 
 ```text
