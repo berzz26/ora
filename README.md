@@ -12,14 +12,13 @@ oRa is a little ask-box that floats at the top of your screen while you work in 
 
 ## Resource usage
 
-Measured on the author's machine (AMD Ryzen 5 5600H, 16 GB RAM, Quickshell 0.3.1, 2026-12-25). Two processes run the whole time: the Quickshell UI and the Rust backend. Memory is reported as **PSS** (proportional set size — your fair share of shared libraries), summed across both processes; RSS is shown for reference.
+Measured on the author's machine (AMD Ryzen 5 5600H, 16 GB RAM, Quickshell 0.3.1, 2026-12-25). Two processes run the whole time: the Quickshell UI and the Rust backend.
 
 | Metric | Idle (overlay hidden) | While running a query |
 | --- | --- | --- |
-| Total RAM (PSS, both processes) | ~142 MB | ~155 MB peak |
-| Quickshell UI (QML) — PSS | 139.5 MB | 150–153 MB peak |
-| Rust backend — PSS | 2.3 MB | 2.4 MB peak |
-| Total RSS (for reference) | ~265 MB | ~279 MB peak |
+| Total RAM | 129 MiB | 142 MiB peak |
+| Quickshell UI (QML) | 139.5 MB | 150–153 MB peak |
+| Rust backend | 2.3 MB | 2.4 MB peak |
 | CPU | ~0% (zero CPU ticks in an 8 s window, both processes) | UI ~0.4 s CPU per query (rendering/streaming); backend <0.01 s |
 | Threads | 20 (17 UI + 3 backend) | 27 (24 UI + 3 backend) |
 | Answer latency | — | First text ~3.6 s, complete ~4.1 s (short answer, network included) |
@@ -27,8 +26,7 @@ Measured on the author's machine (AMD Ryzen 5 5600H, 16 GB RAM, Quickshell 0.3.1
 
 Notes:
 
-- In plain terms: sitting idle, oRa costs effectively nothing in CPU and about 140 MB of RAM — almost all of it the Quickshell/QML process, which has to stay resident to appear instantly on `SUPER+A`. The Rust backend is tiny (~2 MB). Answering a query adds roughly 10–15 MB temporarily (the window, text layout, and streaming buffers) and under half a second of CPU.
-- PSS vs RSS: Quickshell maps ~154 MB of shared Qt libraries, most of which are shared with the Omarchy bar's own Quickshell instance. RSS counts all of that against oRa; PSS counts only the fractional share, so PSS is the honest number. The systemd cgroup agrees: ~129 MiB current, ~142 MiB peak since service start.
+- In plain terms: sitting idle, oRa costs effectively nothing in CPU and 129 MiB of RAM — almost all of it the Quickshell/QML process, which has to stay resident to appear instantly on `SUPER+A`. The Rust backend is tiny (~2 MB). Answering a query adds roughly 10–15 MB temporarily (the window, text layout, and streaming buffers) and under half a second of CPU.
 - Latency is dominated by the network round-trip to Google, not local processing.
 
 ## Architecture
